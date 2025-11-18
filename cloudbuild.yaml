@@ -1,0 +1,52 @@
+steps:
+  # Install dependencies
+  - name: "node:18"
+    entrypoint: npm
+    args: ["ci"]
+
+  # Run tests
+  - name: "node:18"
+    entrypoint: npm
+    args: ["test"]
+
+  # Build Docker image
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      - "build"
+      - "-t"
+      - "us-central1-docker.pkg.dev/$PROJECT_ID/snackchat-repo/snackchat:$COMMIT_SHA"
+      - "-t"
+      - "us-central1-docker.pkg.dev/$PROJECT_ID/snackchat-repo/snackchat:latest"
+      - "."
+
+  # Push Docker image with commit SHA
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      - "push"
+      - "us-central1-docker.pkg.dev/$PROJECT_ID/snackchat-repo/snackchat:$COMMIT_SHA"
+
+  # Push Docker image with latest tag
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      - "push"
+      - "us-central1-docker.pkg.dev/$PROJECT_ID/snackchat-repo/snackchat:latest"
+
+  # Deploy to Cloud Run
+  - name: "gcr.io/google.com/cloudsdktool/cloud-sdk"
+    entrypoint: gcloud
+    args:
+      - "run"
+      - "deploy"
+      - "snackchat"
+      - "--image"
+      - "us-central1-docker.pkg.dev/$PROJECT_ID/snackchat-repo/snackchat:$COMMIT_SHA"
+      - "--region"
+      - "us-central1"
+      - "--platform"
+      - "managed"
+      - "--allow-unauthenticated"
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+timeout: 1200s
